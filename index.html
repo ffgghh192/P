@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>음성 카드 포스</title>
+<style>
+body {
+  margin: 0;
+  font-family: sans-serif;
+  background-color: #2E7D32;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  height: 100vh;
+  color: #fff;
+}
+h1 { margin: 20px; text-align: center; }
+
+.card {
+  width: 90vw;
+  max-width: 250px;
+  aspect-ratio: 2/3;
+  border-radius: 10px;
+  background-color: white;
+  color: black;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 10px;
+  box-shadow: 3px 3px 10px rgba(0,0,0,0.5);
+  margin-top: 20px;
+  text-align: center;
+  position: relative;
+}
+.card.red { color: red; }
+.card .top-left, .card .bottom-right {
+  font-weight: bold;
+}
+.card .bottom-right { transform: rotate(180deg); }
+
+.status {
+  margin-top: 20px;
+  font-size: 1.2em;
+  text-align: center;
+  word-break: break-word;
+  padding: 0 10px;
+}
+</style>
+</head>
+<body>
+
+<h1>🃏 음성 카드 포스</h1>
+
+<div class="card" id="card">
+  <div class="top-left" id="top-left">🂡</div>
+  <div class="center" id="center">A♠</div>
+  <div class="bottom-right" id="bottom-right">🂡</div>
+</div>
+
+<div class="status" id="status">🎤 "카드 골라봐"라고 말하면 인식 시작</div>
+
+<script>
+const card = document.getElementById("card");
+const topLeft = document.getElementById("top-left");
+const bottomRight = document.getElementById("bottom-right");
+const center = document.getElementById("center");
+const status = document.getElementById("status");
+
+// 카드 매핑 (문자 + 색)
+const cardMap = {
+  "에이스 하트": {symbol:"A♥", color:"red"}, "2 하트": {symbol:"2♥", color:"red"}, "3 하트": {symbol:"3♥", color:"red"},
+  "4 하트": {symbol:"4♥", color:"red"}, "5 하트": {symbol:"5♥", color:"red"}, "6 하트": {symbol:"6♥", color:"red"},
+  "7 하트": {symbol:"7♥", color:"red"}, "8 하트": {symbol:"8♥", color:"red"}, "9 하트": {symbol:"9♥", color:"red"},
+  "10 하트": {symbol:"10♥", color:"red"}, "잭 하트": {symbol:"J♥", color:"red"}, "퀸 하트": {symbol:"Q♥", color:"red"},
+  "킹 하트": {symbol:"K♥", color:"red"},
+
+  "에이스 다이아": {symbol:"A♦", color:"red"}, "2 다이아": {symbol:"2♦", color:"red"}, "3 다이아": {symbol:"3♦", color:"red"},
+  "4 다이아": {symbol:"4♦", color:"red"}, "5 다이아": {symbol:"5♦", color:"red"}, "6 다이아": {symbol:"6♦", color:"red"},
+  "7 다이아": {symbol:"7♦", color:"red"}, "8 다이아": {symbol:"8♦", color:"red"}, "9 다이아": {symbol:"9♦", color:"red"},
+  "10 다이아": {symbol:"10♦", color:"red"}, "잭 다이아": {symbol:"J♦", color:"red"}, "퀸 다이아": {symbol:"Q♦", color:"red"},
+  "킹 다이아": {symbol:"K♦", color:"red"},
+
+  "에이스 클럽": {symbol:"A♣", color:"black"}, "2 클럽": {symbol:"2♣", color:"black"}, "3 클럽": {symbol:"3♣", color:"black"},
+  "4 클럽": {symbol:"4♣", color:"black"}, "5 클럽": {symbol:"5♣", color:"black"}, "6 클럽": {symbol:"6♣", color:"black"},
+  "7 클럽": {symbol:"7♣", color:"black"}, "8 클럽": {symbol:"8♣", color:"black"}, "9 클럽": {symbol:"9♣", color:"black"},
+  "10 클럽": {symbol:"10♣", color:"black"}, "잭 클럽": {symbol:"J♣", color:"black"}, "퀸 클럽": {symbol:"Q♣", color:"black"},
+  "킹 클럽": {symbol:"K♣", color:"black"},
+
+  "에이스 스페이드": {symbol:"A♠", color:"black"}, "2 스페이드": {symbol:"2♠", color:"black"}, "3 스페이드": {symbol:"3♠", color:"black"},
+  "4 스페이드": {symbol:"4♠", color:"black"}, "5 스페이드": {symbol:"5♠", color:"black"}, "6 스페이드": {symbol:"6♠", color:"black"},
+  "7 스페이드": {symbol:"7♠", color:"black"}, "8 스페이드": {symbol:"8♠", color:"black"}, "9 스페이드": {symbol:"9♠", color:"black"},
+  "10 스페이드": {symbol:"10♠", color:"black"}, "잭 스페이드": {symbol:"J♠", color:"black"}, "퀸 스페이드": {symbol:"Q♠", color:"black"},
+  "킹 스페이드": {symbol:"K♠", color:"black"},
+};
+
+// 음성 인식
+const recognition = new (window.SpeechRecognition || window.webkitSpeechRecognition)();
+recognition.lang = 'ko-KR';
+recognition.continuous = true;
+recognition.interimResults = false;
+
+let waitingForCard = false;
+
+recognition.onresult = (event)=>{
+  const transcript = event.results[event.results.length-1][0].transcript.trim();
+  console.log("인식:", transcript);
+
+  if(!waitingForCard && transcript.includes("카드 골라봐")){
+    status.textContent = "카드를 말하세요!";
+    waitingForCard = true;
+  } else if(waitingForCard){
+    for(const [k,v] of Object.entries(cardMap)){
+      if(transcript.includes(k)){
+        center.textContent = v.symbol;
+        topLeft.textContent = v.symbol;
+        bottomRight.textContent = v.symbol;
+        if(v.color==="red"){ card.classList.add("red"); } else { card.classList.remove("red"); }
+        status.textContent = `당신이 고른 카드는 ${k}입니다!`;
+        recognition.stop();
+        return;
+      }
+    }
+    status.textContent = `알 수 없는 카드: "${transcript}"`;
+  }
+};
+
+recognition.onerror = (e)=>{status.textContent = '❌ 오류: '+e.error};
+recognition.onend = ()=>{status.textContent += ' (인식 종료됨)'};
+
+window.onload = ()=>{recognition.start()};
+</script>
+
+</body>
+</html>
